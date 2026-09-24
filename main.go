@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
 	"sort"
+	"strings" // Added for case-insensitive string operations
 	"sync"
 	"time"
 
@@ -39,13 +41,14 @@ var globalMemory = struct {
 const maxMemoryEntries = 100 // Keep a reasonable number of entries for context
 
 func main() {
-	http.HandleFunc("/memory/thought", handleStoreThought)
-	http.HandleFunc("/memory/observation", handleStoreObservation)
-	http.HandleFunc("/memory/{agent_id}", handleGetAgentMemory)
-	http.HandleFunc("/reason/{agent_id}", handleReason)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/memory/thought", handleStoreThought)
+	mux.HandleFunc("/memory/observation", handleStoreObservation)
+	mux.HandleFunc("/memory/{agent_id}", handleGetAgentMemory)
+	mux.HandleFunc("/reason/{agent_id}", handleReason)
 
 	log.Println("Cognitive Cache Service listening on :8080")
-	log.Fatal(http.ListenAndServe(":8080", nil))
+	log.Fatal(http.ListenAndServe(":8080", mux))
 }
 
 // StoreMemory stores a new memory entry for an agent.
@@ -173,7 +176,7 @@ func handleGetAgentMemory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	agentID := r.URL.Path[len("/memory/"):]
+	agentID := r.PathValue("agent_id") // Use PathValue for cleaner URL param extraction
 	if agentID == "" {
 		http.Error(w, "agent_id is required", http.StatusBadRequest)
 		return
@@ -191,7 +194,7 @@ func handleReason(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	agentID := r.URL.Path[len("/reason/"):]
+	agentID := r.PathValue("agent_id") // Use PathValue for cleaner URL param extraction
 	if agentID == "" {
 		http.Error(w, "agent_id is required", http.StatusBadRequest)
 		return
@@ -246,12 +249,7 @@ func mockReasoningEngine(agentID, query string, memory []MemoryEntry) string {
 }
 
 func containsIgnoreCase(s, substr string) bool {
-	return len(s) >= len(substr) && len(substr) > 0 &&
-		(s[0] == substr[0] || (s[0] >= 'a' && s[0] <= 'z' && s[0]-32 == substr[0]) || (s[0] >= 'A' && s[0] <= 'Z' && s[0]+32 == substr[0])) &&
-		(s[len(s)-1] == substr[len(substr)-1] || (s[len(s)-1] >= 'a' && s[len(s)-1] <= 'z' && s[len(s)-1]-32 == substr[len(substr)-1]) || (s[len(s)-1] >= 'A' && s[len(s)-1] <= 'Z' && s[len(s)-1]+32 == substr[len(substr)-1])) &&
-		// This is a simplified check, a real one would convert both to lower/upper case first
-		// For a full implementation, use strings.Contains(strings.ToLower(s), strings.ToLower(substr))
-		true // Placeholder for actual full case-insensitive string contains
+	return strings.Contains(strings.ToLower(s), strings.ToLower(substr))
 }
 
 func joinStrings(s []string, sep string) string {

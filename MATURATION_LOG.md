@@ -1,0 +1,1 @@
+- 2026-09-24: Implemented proper URL path parsing for `agent_id` using `http.ServeMux` and `r.Context()`, replacing manual string slicing.
